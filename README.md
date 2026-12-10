@@ -116,3 +116,23 @@ If you like this project, give it a ⭐ on GitHub!
 ## 📜 License
 
 This project is open-source and available under the **MIT License**.
+
+
+---
+
+## Contact form email
+
+The contact form (`POST /api/contact`) supports two mail providers via `MAIL_PROVIDER`:
+
+- **`gmail`** (default): uses Nodemailer over Gmail SMTP (`smtp.gmail.com:465`).
+  - `GMAIL_USER`: your Gmail address.
+  - `GMAIL_APP_PASSWORD`: a 16-character Gmail App Password (enable 2-Step Verification on your Google account, create an App Password at `https://myaccount.google.com/apppasswords`, and remove all spaces).
+  - Gmail free accounts have a **500 emails per day** sending limit.
+- **`resend`**: uses the Resend HTTPS API (`https://api.resend.com/emails`).
+  - `RESEND_API_KEY`: your Resend API key.
+  - With Resend's free plan, `CONTACT_TO` must be the same email address you signed up to Resend with.
+- **Shared variables**:
+  - `CONTACT_TO`: destination email address (defaults to `GMAIL_USER` when using `gmail`).
+  - `ALLOWED_ORIGIN`: allowed frontend origin in production (e.g. `https://animatedportfolio-new.vercel.app`).
+
+Set `MAIL_PROVIDER`, `CONTACT_TO`, `ALLOWED_ORIGIN`, and either `GMAIL_USER` + `GMAIL_APP_PASSWORD` or `RESEND_API_KEY` in Vercel Project Settings → Environment Variables.
