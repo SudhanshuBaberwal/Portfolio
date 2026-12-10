@@ -6,6 +6,7 @@ import CFroute from "./routes/codeforcesRoute.js";
 import githubRoute from "./routes/githubRoute.js";
 import codingStatsRoute from "./routes/codingStatsRoute.js";
 import codechefRoute from "./routes/codechefRoute.js"
+import contactRoute from "./routes/contactRoute.js";
 import dotenv from "dotenv";
 
 const app = express();
@@ -47,6 +48,7 @@ app.use("/api", CFroute);
 app.use("/api", githubRoute);
 app.use("/api", codingStatsRoute);
 app.use("/api" , codechefRoute)
+app.use("/api", contactRoute);
 
 const port = process.env.PORT || 5000;
 

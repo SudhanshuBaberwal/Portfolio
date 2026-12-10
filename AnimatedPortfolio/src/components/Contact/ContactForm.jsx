@@ -1,5 +1,4 @@
-import React, { useState, useRef, useEffect } from "react";
-import emailjs from "@emailjs/browser";
+import React, { useState, useRef } from "react";
 import { SITE } from "../../data/site.js";
 
 export default function ContactForm() {
@@ -14,11 +13,9 @@ export default function ContactForm() {
   const [status, setStatus] = useState("idle"); // idle | sending | success | error
   const [statusMsg, setStatusMsg] = useState("");
   const lastSubmitTime = useRef(0);
+  const mountTime = useRef(Date.now());
 
   const isDev = import.meta.env.DEV;
-  const serviceId = import.meta.env.VITE_EMAILJS_SERVICE_ID;
-  const templateId = import.meta.env.VITE_EMAILJS_TEMPLATE_ID;
-  const publicKey = import.meta.env.VITE_EMAILJS_PUBLIC_KEY;
 
   const validate = () => {
     const errs = {};
@@ -83,48 +80,60 @@ export default function ContactForm() {
     setStatus("sending");
     setStatusMsg("");
 
-    // Missing env vars check
-    const hasKeys = serviceId && templateId && publicKey;
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 15000);
 
-    if (!hasKeys) {
-      if (isDev) {
-        // Simulate send in DEV
-        setTimeout(() => {
-          setStatus("success");
-          setStatusMsg("DEV: simulated send. Thanks. I'll reply soon.");
-          lastSubmitTime.current = Date.now();
-          setFormData({ name: "", email: "", message: "", company: "" });
-        }, 1000);
-        return;
-      } else {
-        // In PRODUCTION, never fake success
-        setStatus("error");
-        setStatusMsg("service_unavailable");
+    try {
+      const apiBase = import.meta.env.VITE_API_URL || "";
+      const res = await fetch(`${apiBase}/api/contact`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: formData.name.trim(),
+          email: formData.email.trim(),
+          message: formData.message.trim(),
+          company: formData.company,
+          elapsedMs: Date.now() - mountTime.current,
+        }),
+        signal: controller.signal,
+      });
+
+      const data = await res.json().catch(() => ({}));
+
+      if (res.ok && data.ok) {
+        setStatus("success");
+        setStatusMsg("Thanks. I'll reply soon.");
+        lastSubmitTime.current = Date.now();
+        setFormData({ name: "", email: "", message: "", company: "" });
         return;
       }
-    }
 
-    // Real send with EmailJS
-    try {
-      await emailjs.send(
-        serviceId,
-        templateId,
-        {
-          from_name: formData.name.trim(),
-          reply_to: formData.email.trim(),
-          message: formData.message.trim(),
-        },
-        publicKey
-      );
+      if (res.status === 400 && data.errors) {
+        setErrors(data.errors);
+        setStatus("idle");
+        const firstKey = Object.keys(data.errors)[0];
+        const el = document.getElementById(`contact-${firstKey}`);
+        if (el) el.focus();
+        return;
+      }
 
-      setStatus("success");
-      setStatusMsg("Thanks. I'll reply soon.");
-      lastSubmitTime.current = Date.now();
-      setFormData({ name: "", email: "", message: "", company: "" });
-    } catch (err) {
-      console.error("[EmailJS] Send error:", err);
+      if (res.status === 429) {
+        setStatus("error");
+        setStatusMsg("Too many messages right now. Please try again later or email me directly.");
+        return;
+      }
+
       setStatus("error");
       setStatusMsg("send_failed");
+    } catch (err) {
+      setStatus("error");
+      if (isDev && err.name !== "AbortError") {
+        setStatusMsg("Couldn't reach the server. Is it running on port 3000?");
+      } else {
+        setStatusMsg("send_failed");
+      }
+    } finally {
+      clearTimeout(timeoutId);
     }
   };
 
